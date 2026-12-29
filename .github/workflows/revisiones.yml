@@ -1,0 +1,30 @@
+name: Revisiones
+
+# Corre las tres revisiones del proyecto en cada push y en cada pull request.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  revisiones:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Tipos (se ignoran los errores de base44/, código antiguo)
+        run: |
+          npx tsc --noEmit > tsc.log 2>&1 || true
+          if grep -v '^base44/' tsc.log | grep -q 'error TS'; then grep -v '^base44/' tsc.log; exit 1; fi
+      - name: Pruebas de seguridad
+        run: node --test scripts/security.test.mjs
+      - name: Build web
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: https://qdchcrcpshmmkmohfgxt.supabase.co
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: clave-publica-no-necesaria-para-compilar
+        run: npx expo export --platform web --clear
