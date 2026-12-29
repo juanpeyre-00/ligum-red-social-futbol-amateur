@@ -176,6 +176,10 @@ A partir del comentario de Martín: solo el capitán o delegado tiene cuenta. Lo
 - Botones "Compartir por WhatsApp" (Mi equipo) e "Invitar equipos" (panel de la liga).
 - Probado de punta a punta contra Supabase y en el navegador; pruebas 38/38.
 
+### 10. Sitio publicado en Vercel (29 dic 2026)
+
+La versión actual está en https://ligum-chi.vercel.app (plan gratis de Vercel, proyecto `ligum`). Se compila desde `main` con `vercel.json`. Tiene la URL y la clave publicable de Supabase como variables del proyecto. Producción es pública y las vistas previas piden inicio de sesión en Vercel. Pendiente: agregar `https://ligum-chi.vercel.app/**` a las Redirect URLs de Supabase Auth y cambiar el Site URL, para que los correos de confirmación lleven aquí y no a Netlify.
+
 ### Cierre
 - Las cuentas de prueba `ligum.qa.*@example.com` y todos sus datos se borraron de Supabase. No quedó nada de prueba.
 - Migraciones aplicadas: 005 (campeonatos), 006 (pagos), 007 (bloqueos), 008 (fotos), 009 (postulaciones, moderación, plantel), 010 (límite del plantel), 011 (verificación de identidad).
