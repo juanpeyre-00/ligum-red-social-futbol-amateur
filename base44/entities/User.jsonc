@@ -1,0 +1,21 @@
+{
+  "name": "User",
+  "type": "object",
+  "properties": {
+    "ligum_profile_json": {
+      "type": "string",
+      "description": "Cuestionario del equipo u organizador. No concede permisos administrativos ni acredita identidad."
+    },
+    "role": {
+      "type": "string",
+      "description": "The role of the user in the app",
+      "enum": [
+        "admin",
+        "user"
+      ]
+    }
+  },
+  "required": [
+    "role"
+  ]
+}

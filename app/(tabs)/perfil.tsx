@@ -1,0 +1,119 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Screen } from '../../components/Screen';
+import { Avatar } from '../../components/ui/Avatar';
+import { colors, fonts } from '../../constants/theme';
+import { useAuthStore } from '../../store/useAuthStore';
+import { useState } from 'react';
+import { deleteMyAccount, endSession } from '../../lib/session';
+import { useMiVerificacion, useEsAdmin } from '../../lib/moderacion';
+import { usePerfilStats } from '../../lib/perfilStats';
+import { cameraAvailable, pickAndUpload, PhotoSource, removePhoto, setPaused, useMiPerfilRow } from '../../lib/media';
+
+export default function ProfileScreen() {
+  const router = useRouter();
+  const { width } = useWindowDimensions();
+  const desktop = Platform.OS === 'web' && width >= 900;
+  const { perfil, rol, email } = useAuthStore();
+  const isLeague = rol === 'liga';
+  const answers = perfil?.respuestas || {};
+  const isDemo = answers.demo === 'true';
+  const name = String(answers[isLeague ? 'Nombre de la liga u organización' : 'Nombre del equipo'] || perfil?.nombre || (isLeague ? 'Mi liga' : 'Mi equipo'));
+  const responsible = String(answers[isLeague ? 'Nombre del organizador' : 'Nombre del responsable'] || (isLeague ? 'Carlos Soto' : 'Juan Pérez'));
+  const location = String(answers.Ubicación || (isLeague ? 'Santiago, Región Metropolitana' : 'Macul, Santiago'));
+  const modality = Array.isArray(answers.modalidad) ? answers.modalidad[0] : answers.modalidad || 'Fútbol 7';
+  const categories = Array.isArray(answers.categoria) ? answers.categoria : [answers.categoria || 'Senior'];
+  const categoryLabel = categories.join(' · ');
+  const verif = useMiVerificacion(!isDemo);
+  const isAdmin = useEsAdmin(!isDemo);
+  const real = usePerfilStats(!isDemo, isLeague);
+  const isVerified = isDemo || verif.verificado;
+  const verificationStatus = isVerified ? 'Verificada' : verif.solicitada ? 'En revisión' : 'Sin verificar';
+  const fmt = (n: number | null | undefined) => (n === null || n === undefined ? '–' : String(n));
+  const handle = `@${name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '')}`;
+  const profileStats = isDemo
+    ? (isLeague ? [['12', 'Publicaciones'], ['3', 'Competencias'], ['32', 'Equipos'], ['860', 'Seguidores']] : [['18', 'Publicaciones'], ['18', 'Integrantes'], ['4', 'Temporadas'], ['1.2K', 'Seguidores']])
+    : [[fmt(real?.publicaciones), 'Publicaciones'], [fmt(real?.tercero), isLeague ? 'Campeonatos' : 'Integrantes'], [fmt(real?.seguidores), 'Seguidores']];
+
+  const { row, reload } = useMiPerfilRow(!isDemo);
+  const [mediaError, setMediaError] = useState('');
+  const [uploading, setUploading] = useState('');
+  const showCamera = cameraAvailable();
+  async function changePhoto(kind: 'avatar' | 'portada', source: PhotoSource = 'library') {
+    if (uploading) return;
+    setMediaError(''); setUploading(kind);
+    try { await pickAndUpload(kind, source); await reload(); }
+    catch (e) { setMediaError(e instanceof Error && e.message ? e.message : 'No pudimos subir la foto. Inténtalo nuevamente.'); }
+    finally { setUploading(''); }
+  }
+  async function clearPhoto(kind: 'avatar' | 'portada') {
+    setMediaError('');
+    try { await removePhoto(kind); await reload(); } catch { setMediaError('No pudimos quitar la foto.'); }
+  }
+  async function togglePause() {
+    setMediaError('');
+    try { await setPaused(!row?.pausado); await reload(); } catch { setMediaError('No pudimos cambiar el estado de la cuenta.'); }
+  }
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  async function removeAccount() {
+    if (!confirmDelete) { setConfirmDelete(true); return; }
+    try { await deleteMyAccount(); if (Platform.OS !== 'web') router.replace('/auth/login'); }
+    catch { setDeleteError('No pudimos eliminar la cuenta. Inténtalo nuevamente.'); setConfirmDelete(false); }
+  }
+
+  async function signOut() {
+    await endSession();
+    if (Platform.OS !== 'web') router.replace('/auth/login');
+  }
+
+  return <Screen><ScrollView contentContainerStyle={[styles.page, desktop && styles.desktopPage]} showsVerticalScrollIndicator={false}>
+    <View style={styles.profileHero}>
+      <View style={styles.cover}>{row?.portada_url ? <Image accessibilityLabel="Portada" source={{ uri: row.portada_url }} style={{ position: 'absolute', width: '100%', height: '100%' }} resizeMode="cover" /> : <><View style={styles.centerLine} /><View style={styles.centerCircle} /></>}<View style={styles.accountType}><Ionicons name={isLeague ? 'trophy-outline' : 'shirt-outline'} color="#FFFFFF" size={14} /><Text style={styles.accountTypeText}>{isLeague ? 'PERFIL DE LIGA' : 'PERFIL DE EQUIPO'}</Text></View></View>
+      <View style={styles.identity}><View style={styles.avatarPosition}><Avatar label={name} size={88} uri={row?.avatar_url} />{isVerified ? <View style={styles.verified}><Ionicons name="checkmark" color="#FFFFFF" size={12} /></View> : null}</View><View style={styles.profileActions}><Pressable style={styles.secondaryButton}><Ionicons name="share-outline" color={colors.txt} size={18} /></Pressable><Pressable style={styles.editButton}><Ionicons name="create-outline" color="#FFFFFF" size={16} /><Text style={styles.editText}>Editar perfil</Text></Pressable></View><View style={styles.nameRow}><Text style={styles.name}>{name}</Text>{isVerified ? <Ionicons name="checkmark-circle" color={colors.verde} size={19} /> : <View style={styles.pendingBadge}><Ionicons name="time-outline" color="#8A5A00" size={13} /><Text style={styles.pendingText}>Pendiente</Text></View>}</View><Text style={styles.handle}>{handle} · {isLeague ? 'Organización deportiva' : 'Equipo amateur'}</Text><Text style={styles.bio}>{isDemo ? (isLeague ? 'Organizamos competencias de fútbol amateur con información clara de fechas, sedes y equipos participantes.' : 'Equipo amateur que compite, comparte y hace comunidad dentro y fuera de la cancha.') : `Cuenta oficial de ${name}. Completa la biografía desde Editar perfil.`}</Text><View style={styles.meta}><View style={styles.metaItem}><Ionicons name="location-outline" color={colors.txt3} size={15} /><Text style={styles.metaText}>{location}</Text></View><View style={styles.metaItem}><Ionicons name="person-outline" color={colors.txt3} size={15} /><Text style={styles.metaText}>Responsable: {responsible}</Text></View></View><View style={styles.stats}>{profileStats.map(([value, label]) => <View key={label} style={styles.stat}><Text style={styles.statValue}>{value}</Text><Text style={styles.statLabel}>{label}</Text></View>)}</View></View>
+    </View>
+
+    <View style={[styles.content, desktop && styles.desktopContent]}>
+      <View style={styles.main}>
+        <View style={styles.tabs}><View style={styles.tabActive}><Text style={styles.tabActiveText}>Publicaciones</Text></View><View style={styles.tab}><Text style={styles.tabText}>{isLeague ? 'Competencias' : 'Historial'}</Text></View><View style={styles.tab}><Text style={styles.tabText}>Información</Text></View></View>
+        {isDemo ? <View style={styles.post}><View style={styles.postHead}><Avatar label={name} size={40} /><View style={styles.postIdentity}><Text style={styles.postName}>{name}</Text><Text style={styles.postTime}>Hace 2 días · Público</Text></View><Ionicons name="ellipsis-horizontal" color={colors.txt3} size={19} /></View><Text style={styles.postCopy}>{isLeague ? 'La próxima fecha ya está publicada. Cada equipo puede revisar su horario, rival y sede desde Ligum.' : 'Nos preparamos para una nueva fecha. El objetivo sigue siendo competir, disfrutar y crecer como equipo.'}</Text><View style={styles.postVisual}><Ionicons name={isLeague ? 'calendar-outline' : 'football-outline'} color="#9FE0BF" size={38} /><Text style={styles.visualKicker}>{isLeague ? 'PRÓXIMA FECHA' : 'DÍA DE PARTIDO'}</Text><Text style={styles.visualTitle}>{isLeague ? 'Martes · 20:30' : 'Sábado · 17:00'}</Text><Text style={styles.visualSub}>{isLeague ? 'Complejo San Eugenio' : `${name} · Próximo partido`}</Text></View><View style={styles.postCounts}><Text style={styles.count}>92 me gusta</Text><Text style={styles.count}>14 comentarios</Text></View></View> : <View style={styles.emptyProfile}><View style={styles.emptyProfileIcon}><Ionicons name="create-outline" color={colors.verde} size={24} /></View><Text style={styles.emptyProfileTitle}>Tu perfil está listo</Text><Text style={styles.emptyProfileText}>Todavía no tienes publicaciones. Comparte la primera novedad de {name} desde Comunidad.</Text><Pressable onPress={() => router.push('/')} style={styles.emptyProfileButton}><Text style={styles.emptyProfileButtonText}>Crear una publicación</Text></Pressable></View>}
+      </View>
+      <View style={styles.sidebar}>
+        <View style={[styles.sideCard, styles.securitySideCard]}><View style={styles.sideHead}><Text style={styles.sideTitle}>Seguridad y verificación</Text><Ionicons name={isVerified ? 'shield-checkmark' : 'shield-outline'} color={isVerified ? colors.verde : '#9A6500'} size={20} /></View><Text style={styles.sideCopy}>{isVerified ? 'Consulta qué controles fueron aprobados y qué información permanece privada.' : 'Solicita una revisión manual para mostrar la insignia de cuenta verificada.'}</Text><Pressable onPress={() => router.push('/seguridad/verificacion')} style={styles.securityManage}><Text style={styles.securityManageText}>Abrir Centro de Seguridad</Text><Ionicons name="arrow-forward" color={colors.verde} size={17} /></Pressable></View>
+        <View style={styles.sideCard}><View style={styles.sideHead}><Text style={styles.sideTitle}>{isLeague ? 'Administración de liga' : 'Administración del equipo'}</Text><Ionicons name={isLeague ? 'trophy-outline' : 'shirt-outline'} color={colors.verde} size={20} /></View><Text style={styles.sideCopy}>{isLeague ? 'Gestiona competencias, sedes, equipos y colaboradores de la organización.' : 'Gestiona el plantel, pagos y próximos partidos del equipo.'}</Text><Pressable onPress={() => router.push(isLeague ? '/liga-panel' : '/equipo')} style={styles.manage}><Text style={styles.manageText}>{isLeague ? 'Ir a mi liga' : 'Ir a mi equipo'}</Text><Ionicons name="arrow-forward" color="#FFFFFF" size={17} /></Pressable></View>
+        <View style={styles.sideCard}><Text style={styles.sideTitle}>Información de la cuenta</Text>{[
+          ['mail-outline', email || 'demo@ligum.cl'], ['location-outline', location], ['shield-checkmark-outline', `Verificación: ${verificationStatus}`], [isLeague ? 'layers-outline' : 'football-outline', isLeague ? String(answers.modelo || 'Varias competencias') : `${modality} · ${categoryLabel}`],
+        ].map(([icon, text]) => <View key={text} style={styles.infoRow}><View style={styles.infoIcon}><Ionicons name={icon as keyof typeof Ionicons.glyphMap} color={colors.verde} size={16} /></View><Text style={styles.infoText}>{text}</Text></View>)}</View>
+        <Pressable accessibilityRole="link" onPress={() => router.push('/planes')} style={styles.legal}>
+          <Ionicons name="pricetag-outline" color={colors.verde} size={18} />
+          <Text style={{ color: colors.txt, fontFamily: fonts.bodySemiBold, fontSize: 13 }}>Planes y auspicios</Text>
+        </Pressable>
+        <Pressable onPress={() => router.push('/legal')} style={styles.legal}><Ionicons name="shield-checkmark-outline" color={colors.verde} size={18} /><View style={styles.legalCopy}><Text style={styles.legalTitle}>Confianza y protección</Text><Text style={styles.legalText}>Privacidad, seguridad y normas de Ligum</Text></View><Ionicons name="chevron-forward" color={colors.txt3} size={17} /></Pressable>
+        {!isDemo ? <View style={styles.sideCard}><Text style={styles.sideTitle}>Fotos del perfil</Text><Text style={styles.sideCopy}>Usa el escudo del equipo o el logo de la liga. Las fotos son públicas: no subas cédulas, documentos ni fotos de menores.</Text>
+          <Pressable accessibilityRole="button" onPress={() => changePhoto('avatar')} style={styles.legal}><Ionicons name="image-outline" color={colors.verde} size={18} /><Text style={{ color: colors.txt, fontFamily: fonts.bodySemiBold, fontSize: 13 }}>{uploading === 'avatar' ? 'Subiendo…' : row?.avatar_url ? 'Cambiar escudo / foto' : 'Subir escudo / foto'}</Text></Pressable>
+          {showCamera ? <Pressable accessibilityRole="button" onPress={() => changePhoto('avatar', 'camera')} style={styles.legal}><Ionicons name="camera-outline" color={colors.verde} size={18} /><Text style={{ color: colors.txt, fontFamily: fonts.bodySemiBold, fontSize: 13 }}>Tomar foto del escudo</Text></Pressable> : null}
+          {row?.avatar_url ? <Pressable accessibilityRole="button" onPress={() => clearPhoto('avatar')} style={styles.legal}><Ionicons name="close-circle-outline" color={colors.rojo} size={18} /><Text style={{ color: colors.rojo, fontFamily: fonts.bodySemiBold, fontSize: 13 }}>Quitar foto</Text></Pressable> : null}
+          <Pressable accessibilityRole="button" onPress={() => changePhoto('portada')} style={styles.legal}><Ionicons name="images-outline" color={colors.verde} size={18} /><Text style={{ color: colors.txt, fontFamily: fonts.bodySemiBold, fontSize: 13 }}>{uploading === 'portada' ? 'Subiendo…' : row?.portada_url ? 'Cambiar portada' : 'Subir portada'}</Text></Pressable>
+          {showCamera ? <Pressable accessibilityRole="button" onPress={() => changePhoto('portada', 'camera')} style={styles.legal}><Ionicons name="camera-outline" color={colors.verde} size={18} /><Text style={{ color: colors.txt, fontFamily: fonts.bodySemiBold, fontSize: 13 }}>Tomar foto de portada</Text></Pressable> : null}
+          {row?.portada_url ? <Pressable accessibilityRole="button" onPress={() => clearPhoto('portada')} style={styles.legal}><Ionicons name="close-circle-outline" color={colors.rojo} size={18} /><Text style={{ color: colors.rojo, fontFamily: fonts.bodySemiBold, fontSize: 13 }}>Quitar portada</Text></Pressable> : null}
+          {mediaError ? <Text accessibilityRole="alert" style={{ color: colors.rojo, fontFamily: fonts.body, fontSize: 11 }}>{mediaError}</Text> : null}
+        </View> : null}
+        {isAdmin ? <Pressable accessibilityRole="link" onPress={() => router.push('/admin/moderacion')} style={styles.legal}><Ionicons name="hammer-outline" color={colors.verde} size={18} /><View style={styles.legalCopy}><Text style={styles.legalTitle}>Moderación</Text><Text style={styles.legalText}>Reportes, verificaciones y suspensiones</Text></View><Ionicons name="chevron-forward" color={colors.txt3} size={17} /></Pressable> : null}
+        {!isDemo ? <Pressable accessibilityRole="link" onPress={() => router.push('/seguridad/bloqueados')} style={styles.legal}><Ionicons name="ban-outline" color={colors.verde} size={18} /><View style={styles.legalCopy}><Text style={styles.legalTitle}>Cuentas bloqueadas</Text><Text style={styles.legalText}>Revisa y desbloquea las cuentas que bloqueaste</Text></View><Ionicons name="chevron-forward" color={colors.txt3} size={17} /></Pressable> : null}
+        {!isDemo ? <Pressable accessibilityRole="button" onPress={togglePause} style={styles.legal}><Ionicons name={row?.pausado ? 'play-circle-outline' : 'pause-circle-outline'} color={colors.verde} size={18} /><View style={styles.legalCopy}><Text style={styles.legalTitle}>{row?.pausado ? 'Reactivar mi cuenta' : 'Pausar mi cuenta'}</Text><Text style={styles.legalText}>{row?.pausado ? 'Tu perfil y publicaciones están ocultos' : 'Oculta tu perfil y publicaciones; vuelves cuando quieras'}</Text></View></Pressable> : null}
+        <Pressable onPress={signOut} style={styles.logout}><Ionicons name="log-out-outline" color={colors.rojo} size={18} /><Text style={styles.logoutText}>Cerrar sesión</Text></Pressable>
+        {!isDemo ? <Pressable accessibilityRole="button" onPress={removeAccount} style={styles.logout}><Ionicons name="trash-outline" color={colors.rojo} size={18} /><Text style={styles.logoutText}>{confirmDelete ? 'Confirmar: eliminar mi cuenta y mis datos' : 'Eliminar mi cuenta'}</Text></Pressable> : null}
+        {deleteError ? <Text accessibilityRole="alert" style={{ color: colors.rojo, fontFamily: fonts.body, fontSize: 11 }}>{deleteError}</Text> : null}
+      </View>
+    </View>
+  </ScrollView></Screen>;
+}
+
+const styles = StyleSheet.create({
+  securitySideCard: { borderColor: '#B9DBC7', backgroundColor: '#F5FBF7' },
+  securityManage: { height: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderRadius: 0, borderWidth: 1, borderColor: '#B9DBC7', backgroundColor: colors.bg2, marginTop: 13 },
+  securityManageText: { color: colors.verde, fontFamily: fonts.bodyBold, fontSize: 9 },
+  legal: { minHeight: 55, flexDirection: 'row', alignItems: 'center', gap: 9, borderRadius: 0, borderWidth: 1, borderColor: colors.linea, backgroundColor: colors.bg2, paddingHorizontal: 12 }, legalCopy: { flex: 1 }, legalTitle: { color: colors.txt, fontFamily: fonts.bodyBold, fontSize: 9 }, legalText: { color: colors.txt3, fontFamily: fonts.body, fontSize: 7, marginTop: 2 },
+  page: { padding: 14, paddingBottom: 100 }, desktopPage: { width: '100%', maxWidth: 1040, alignSelf: 'center', paddingHorizontal: 25, paddingVertical: 24 }, profileHero: { borderRadius: 0, borderWidth: 1, borderColor: colors.linea, backgroundColor: colors.bg2, overflow: 'hidden' }, cover: { height: 145, backgroundColor: '#174B36', overflow: 'hidden' }, centerLine: { position: 'absolute', left: '50%', width: 1, height: '100%', backgroundColor: '#32624B' }, centerCircle: { position: 'absolute', left: '50%', top: 28, width: 90, height: 90, borderRadius: 90, borderWidth: 1, borderColor: '#32624B', transform: [{ translateX: -45 }] }, accountType: { position: 'absolute', top: 14, right: 14, flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 0, backgroundColor: 'rgba(10,30,21,.55)', paddingHorizontal: 9, paddingVertical: 6 }, accountTypeText: { color: '#FFFFFF', fontFamily: fonts.bodyBold, fontSize: 7, letterSpacing: .7 }, identity: { paddingHorizontal: 18, paddingBottom: 19 }, avatarPosition: { alignSelf: 'flex-start', marginTop: -42, borderRadius: 0, borderWidth: 5, borderColor: colors.bg2 }, verified: { position: 'absolute', right: -1, bottom: 2, width: 24, height: 24, borderRadius: 0, borderWidth: 3, borderColor: colors.bg2, backgroundColor: colors.verde, alignItems: 'center', justifyContent: 'center' }, profileActions: { position: 'absolute', right: 18, top: 13, flexDirection: 'row', gap: 7 }, secondaryButton: { width: 40, height: 40, borderRadius: 0, borderWidth: 1, borderColor: colors.linea, backgroundColor: colors.bg2, alignItems: 'center', justifyContent: 'center' }, editButton: { height: 40, flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 0, backgroundColor: colors.verde, paddingHorizontal: 13 }, editText: { color: '#FFFFFF', fontFamily: fonts.bodyBold, fontSize: 9 }, nameRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 11 }, name: { color: colors.txt, fontFamily: fonts.title, fontSize: 25, letterSpacing: -.6 }, pendingBadge: { flexDirection: 'row', alignItems: 'center', gap: 3, borderRadius: 0, backgroundColor: '#FFF1C9', paddingHorizontal: 7, paddingVertical: 4 }, pendingText: { color: '#8A5A00', fontFamily: fonts.bodyBold, fontSize: 7 }, handle: { color: colors.txt3, fontFamily: fonts.bodyMedium, fontSize: 9, marginTop: 2 }, bio: { maxWidth: 650, color: colors.txt2, fontFamily: fonts.body, fontSize: 10, lineHeight: 17, marginTop: 10 }, meta: { flexDirection: 'row', flexWrap: 'wrap', gap: 13, marginTop: 11 }, metaItem: { flexDirection: 'row', alignItems: 'center', gap: 5 }, metaText: { color: colors.txt3, fontFamily: fonts.bodyMedium, fontSize: 8 }, stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 22, marginTop: 16 }, stat: { flexDirection: 'row', alignItems: 'baseline', gap: 4 }, statValue: { color: colors.txt, fontFamily: fonts.bodyBold, fontSize: 12 }, statLabel: { color: colors.txt2, fontFamily: fonts.body, fontSize: 8 }, content: { gap: 13, marginTop: 13 }, desktopContent: { flexDirection: 'row', alignItems: 'flex-start' }, main: { flex: 1, gap: 11 }, sidebar: { width: 300, gap: 11 }, tabs: { height: 48, flexDirection: 'row', alignItems: 'flex-end', borderRadius: 0, borderWidth: 1, borderColor: colors.linea, backgroundColor: colors.bg2, paddingHorizontal: 7 }, tab: { paddingHorizontal: 12, paddingBottom: 13 }, tabActive: { paddingHorizontal: 12, paddingBottom: 12, borderBottomWidth: 2, borderBottomColor: colors.verde }, tabText: { color: colors.txt3, fontFamily: fonts.bodySemiBold, fontSize: 9 }, tabActiveText: { color: colors.txt, fontFamily: fonts.bodyBold, fontSize: 9 }, post: { borderRadius: 0, borderWidth: 1, borderColor: colors.linea, backgroundColor: colors.bg2, padding: 15 }, postHead: { flexDirection: 'row', alignItems: 'center' }, postIdentity: { flex: 1, marginLeft: 9 }, postName: { color: colors.txt, fontFamily: fonts.bodyBold, fontSize: 10 }, postTime: { color: colors.txt3, fontFamily: fonts.body, fontSize: 8, marginTop: 2 }, postCopy: { color: colors.txt, fontFamily: fonts.body, fontSize: 10, lineHeight: 17, marginVertical: 12 }, postVisual: { minHeight: 205, borderRadius: 0, backgroundColor: '#123F2D', alignItems: 'center', justifyContent: 'center', padding: 18 }, visualKicker: { color: '#9FE0BF', fontFamily: fonts.bodyBold, fontSize: 8, letterSpacing: .9, marginTop: 10 }, visualTitle: { color: '#FFFFFF', fontFamily: fonts.title, fontSize: 25, marginTop: 4 }, visualSub: { color: '#BBD2C5', fontFamily: fonts.bodyMedium, fontSize: 9, marginTop: 3 }, postCounts: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: 11 }, count: { color: colors.txt3, fontFamily: fonts.bodyMedium, fontSize: 8 }, emptyProfile: { minHeight: 250, borderRadius: 0, borderWidth: 1, borderColor: colors.linea, backgroundColor: colors.bg2, alignItems: 'center', justifyContent: 'center', padding: 25 }, emptyProfileIcon: { width: 50, height: 50, borderRadius: 0, backgroundColor: colors.vdim, alignItems: 'center', justifyContent: 'center' }, emptyProfileTitle: { color: colors.txt, fontFamily: fonts.titleSemiBold, fontSize: 16, marginTop: 12 }, emptyProfileText: { maxWidth: 350, color: colors.txt2, fontFamily: fonts.body, fontSize: 9, lineHeight: 15, textAlign: 'center', marginTop: 5 }, emptyProfileButton: { borderRadius: 0, backgroundColor: colors.verde, paddingHorizontal: 14, paddingVertical: 10, marginTop: 14 }, emptyProfileButtonText: { color: '#FFFFFF', fontFamily: fonts.bodyBold, fontSize: 9 }, sideCard: { borderRadius: 0, borderWidth: 1, borderColor: colors.linea, backgroundColor: colors.bg2, padding: 16 }, sideHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, sideTitle: { color: colors.txt, fontFamily: fonts.titleSemiBold, fontSize: 14 }, sideCopy: { color: colors.txt2, fontFamily: fonts.body, fontSize: 9, lineHeight: 15, marginTop: 7 }, manage: { height: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderRadius: 0, backgroundColor: colors.verde, marginTop: 13 }, manageText: { color: '#FFFFFF', fontFamily: fonts.bodyBold, fontSize: 9 }, infoRow: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 11 }, infoIcon: { width: 34, height: 34, borderRadius: 0, backgroundColor: colors.vdim, alignItems: 'center', justifyContent: 'center' }, infoText: { flex: 1, color: colors.txt2, fontFamily: fonts.bodyMedium, fontSize: 8 }, logout: { height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderRadius: 0, borderWidth: 1, borderColor: '#F0C7CE', backgroundColor: '#FFF4F6' }, logoutText: { color: colors.rojo, fontFamily: fonts.bodyBold, fontSize: 9 },
+});

@@ -1,0 +1,69 @@
+{
+  "name": "SummerTournamentEntry",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "tournament",
+        "team",
+        "match"
+      ]
+    },
+    "tournament": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 100
+    },
+    "venue": {
+      "type": "string",
+      "maxLength": 100
+    },
+    "clubEmail": { "type": "string", "maxLength": 254 },
+    "modality": { "type": "string", "maxLength": 32 },
+    "format": { "type": "string", "maxLength": 32 },
+    "days": { "type": "array", "maxItems": 7, "items": { "type": "string", "maxLength": 12 } },
+    "date": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "home": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "away": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "homeGoals": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 99
+    },
+    "awayGoals": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 99
+    }
+  },
+  "required": [
+    "kind"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "id": "{{user.id}}"
+      }
+    },
+    "read": {
+      "created_by": "{{user.email}}"
+    },
+    "update": {
+      "created_by": "{{user.email}}"
+    },
+    "delete": false
+  }
+}

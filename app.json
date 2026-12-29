@@ -1,0 +1,55 @@
+{
+  "expo": {
+    "name": "Ligum",
+    "slug": "ligum",
+    "scheme": "ligum",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F4F6F2",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "cl.ligum.app",
+      "buildNumber": "1"
+    },
+    "android": {
+      "package": "cl.ligum.app",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#F4F6F2",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F4F6F2",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180
+        }
+      ],
+      "expo-image",
+      "expo-web-browser",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Ligum usa tus fotos para que elijas el escudo, logo o portada de tu perfil.",
+          "cameraPermission": "Ligum usa la cámara para que tomes la foto del escudo, logo o portada de tu perfil.",
+          "microphonePermission": false
+        }
+      ]
+    ]
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "name": "CommercialInterest",
+  "type": "object",
+  "properties": {
+    "offer": {
+      "type": "string",
+      "enum": [
+        "league",
+        "premium",
+        "sponsor"
+      ]
+    }
+  },
+  "required": [
+    "offer"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "id": "{{user.id}}"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": false,
+    "delete": false
+  }
+}

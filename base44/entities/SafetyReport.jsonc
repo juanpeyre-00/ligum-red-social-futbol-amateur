@@ -1,0 +1,51 @@
+{
+  "name": "SafetyReport",
+  "type": "object",
+  "properties": {
+    "reason": {
+      "type": "string",
+      "enum": [
+        "Suplantación",
+        "Cobro sospechoso",
+        "Acoso o discriminación",
+        "Datos personales expuestos",
+        "Otro",
+        "Acceso a mis datos",
+        "Rectificación de mis datos",
+        "Eliminación de mis datos",
+        "Oposición al tratamiento",
+        "Portabilidad de mis datos",
+        "Bloqueo de mis datos"
+      ]
+    },
+    "target": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 180
+    },
+    "details": {
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 1000
+    }
+  },
+  "required": [
+    "reason",
+    "target",
+    "details"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "id": "{{user.id}}"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": false,
+    "delete": false
+  }
+}
