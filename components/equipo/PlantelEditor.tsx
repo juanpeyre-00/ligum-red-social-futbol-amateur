@@ -4,9 +4,10 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors, fonts } from '../../constants/theme';
 import { addJugador, Jugador, POSICIONES, Posicion, removeJugador, validarJugador } from '../../lib/plantel';
 import { Avatar } from '../ui/Avatar';
+import { InvitarJugadores } from './InvitarJugadores';
 
 /** Plantel privado del equipo: nombre, posición y número. Nada de RUT, fechas de nacimiento ni contactos. */
-export function PlantelEditor({ jugadores, onChange }: { jugadores: Jugador[] | null; onChange: () => void }) {
+export function PlantelEditor({ jugadores, onChange, equipo = 'tu equipo' }: { jugadores: Jugador[] | null; onChange: () => void; equipo?: string }) {
   const [open, setOpen] = useState(false);
   const [nombre, setNombre] = useState('');
   const [numero, setNumero] = useState('');
@@ -32,7 +33,8 @@ export function PlantelEditor({ jugadores, onChange }: { jugadores: Jugador[] | 
   }
 
   return <View style={styles.wrap}>
-    {jugadores === null ? <Text style={styles.meta}>Cargando plantel…</Text> : jugadores.length === 0 ? <Text style={styles.meta}>Aún no hay integrantes. Solo se guarda nombre, posición y número; el plantel lo ve únicamente tu cuenta.</Text> : <View style={styles.list}>{jugadores.map((j) => <View key={j.id} style={styles.row}>
+    <InvitarJugadores equipo={equipo} />
+    {jugadores === null ? <Text style={styles.meta}>Cargando plantel…</Text> : jugadores.length === 0 ? <Text style={styles.meta}>Aún no hay integrantes. Invítalos con el enlace o agrégalos tú. Solo se guarda nombre, posición y número; el plantel lo ve únicamente tu cuenta.</Text> : <View style={styles.list}>{jugadores.map((j) => <View key={j.id} style={styles.row}>
       <Avatar label={j.nombre} size={36} />
       <View style={styles.grow}><Text numberOfLines={1} style={styles.name}>{j.numero !== null ? `${j.numero} · ` : ''}{j.nombre}</Text><Text style={styles.meta}>{j.posicion || 'Sin posición'}</Text></View>
       <Pressable accessibilityRole="button" accessibilityLabel={`Quitar a ${j.nombre}`} disabled={busy} onPress={() => remove(j.id)} style={styles.iconBtn}><Ionicons name="trash-outline" color={colors.txt3} size={17} /></Pressable>
@@ -45,7 +47,7 @@ export function PlantelEditor({ jugadores, onChange }: { jugadores: Jugador[] | 
         <Pressable accessibilityRole="button" disabled={busy} onPress={save} style={styles.primary}><Text style={styles.primaryText}>{busy ? 'Guardando…' : 'Agregar'}</Text></Pressable>
         <Pressable accessibilityRole="button" onPress={() => { setOpen(false); setError(''); }}><Text style={styles.link}>Cerrar</Text></Pressable>
       </View>
-    </View> : <Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={styles.add}><Ionicons name="person-add-outline" color={colors.verde} size={17} /><Text style={styles.link}>Agregar integrante</Text></Pressable>}
+    </View> : <Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={styles.add}><Ionicons name="person-add-outline" color={colors.verde} size={17} /><Text style={styles.link}>Agregar a mano</Text></Pressable>}
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
   </View>;
 }

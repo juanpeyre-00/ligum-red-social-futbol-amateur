@@ -9,6 +9,8 @@ import { useMiVerificacion } from '../../lib/moderacion';
 import { Screen } from '../../components/Screen';
 import { colors, fonts } from '../../constants/theme';
 import { useAuthStore } from '../../store/useAuthStore';
+import { supabase } from '../../lib/supabase';
+import { compartirPorWhatsApp, enlacePublico } from '../../lib/compartir';
 
 const competitions = [
   { name: 'Apertura Fútbol 7', meta: 'Junior · Martes · Ñuñoa', teams: '10/12 equipos', status: 'Inscripciones', admission: 'Acreditación 100%' },
@@ -55,6 +57,12 @@ function RealPanel() {
   const [contactos, setContactos] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  // Enlace público de la liga para invitar equipos por WhatsApp.
+  async function invitarEquipos() {
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) return;
+    await compartirPorWhatsApp(`Inscribe a tu equipo en ${leagueName} desde Ligum. Mira los cupos y postula aquí: ${enlacePublico(`/liga/${data.user.id}`)}`);
+  }
 
   const reload = useCallback(() => {
     setError('');
@@ -84,7 +92,7 @@ function RealPanel() {
   const otras = (posts ?? []).filter((p) => p.estado !== 'pendiente').slice(0, 10);
 
   return <Screen><ScrollView contentContainerStyle={styles.page} showsVerticalScrollIndicator={false}>
-    <View style={styles.hero}><View style={styles.heroCopy}><Text style={styles.eyebrow}>PANEL DE ORGANIZACIÓN</Text><Text style={styles.title}>{leagueName}</Text><Text style={styles.subtitle}>Tus campeonatos, equipos y postulaciones en un solo lugar.</Text></View><Pressable accessibilityRole="button" onPress={() => router.push('/dirigente/campeonatos')} style={styles.primary}><Ionicons name="add" color="#FFFFFF" size={18} /><Text style={styles.primaryText}>Gestionar campeonatos</Text></Pressable></View>
+    <View style={styles.hero}><View style={styles.heroCopy}><Text style={styles.eyebrow}>PANEL DE ORGANIZACIÓN</Text><Text style={styles.title}>{leagueName}</Text><Text style={styles.subtitle}>Tus campeonatos, equipos y postulaciones en un solo lugar.</Text></View><View style={styles.heroButtons}><Pressable accessibilityRole="button" onPress={() => router.push('/dirigente/campeonatos')} style={styles.primary}><Ionicons name="add" color="#FFFFFF" size={18} /><Text style={styles.primaryText}>Gestionar campeonatos</Text></Pressable><Pressable accessibilityRole="button" onPress={invitarEquipos} style={styles.primary}><Ionicons name="logo-whatsapp" color="#FFFFFF" size={18} /><Text style={styles.primaryText}>Invitar equipos</Text></Pressable></View></View>
     <Pressable accessibilityRole="button" onPress={() => router.push('/seguridad/verificacion')} style={[styles.verificationCard, verif.verificado && styles.verificationCardComplete]}><View style={[styles.verificationIcon, verif.verificado && styles.verificationIconComplete]}><Ionicons name={verif.verificado ? 'shield-checkmark' : 'shield-outline'} color={verif.verificado ? '#FFFFFF' : '#9A6500'} size={21} /></View><View style={styles.verificationCopy}><Text style={styles.verificationTitle}>{verif.loading ? 'Revisando verificación…' : verif.verificado ? 'Organización verificada' : verif.solicitada ? 'Verificación en revisión' : 'Organización sin verificar'}</Text><Text style={styles.verificationText}>{verif.verificado ? 'El equipo de Ligum revisó tu organización. Los equipos ven la insignia en tu perfil.' : verif.solicitada ? 'Recibimos tu solicitud. Te contactaremos por correo si necesitamos algo más.' : 'Solicita la revisión manual para mostrar la insignia de verificada. No pedimos fotos de documentos.'}</Text></View><Ionicons name="chevron-forward" color={verif.verificado ? colors.verde : '#9A6500'} size={18} /></Pressable>
     <View style={styles.stats}>{[[torneos.length, 'Campeonatos'], [equipos.length, 'Equipos inscritos'], [partidos.length, 'Partidos programados'], [jugados, 'Resultados cargados']].map(([value, label]) => <View key={String(label)} style={styles.stat}><Text style={styles.statValue}>{entries ? value : '–'}</Text><Text style={styles.statLabel}>{label}</Text></View>)}</View>
     {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
@@ -110,6 +118,7 @@ function RealPanel() {
 }
 
 const realStyles = StyleSheet.create({
+  heroButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   demoNote: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 20 },
   errorText: { color: colors.rojo, fontFamily: fonts.bodySemiBold, fontSize: 11, marginTop: 10 },
   empty: { alignItems: 'flex-start', gap: 6, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.linea, backgroundColor: colors.bg2, padding: 16 },

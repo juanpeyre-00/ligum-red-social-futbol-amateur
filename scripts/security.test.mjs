@@ -535,3 +535,32 @@ test('ingreso social: solo proveedores activados, redirección propia y sesión 
     await assert.rejects(social.createSessionFromUrl('ligum://auth/callback?error_description=Acceso%20cancelado'), /Acceso cancelado/);
   } finally { globalThis.fetch = realFetch; }
 });
+
+test('invitación al plantel: el jugador se suma sin cuenta y solo con nombre, posición y número', async () => {
+  const rpcs = [];
+  const fake = { supabase: { rpc: async (fn, args) => { rpcs.push([fn, args]); return fn === 'unirse_plantel' && args.p_codigo === 'f'.repeat(32) ? { data: null, error: { message: 'invitacion_invalida' } } : { data: fn === 'invitacion_plantel' ? 'a'.repeat(32) : 'Club Uno', error: null }; } } };
+  const { unirsePlantel, verInvitacion, obtenerInvitacion, esCodigoInvitacion } = loadLib('plantel.ts', { './supabase': fake });
+  assert.equal(esCodigoInvitacion('a'.repeat(32)), true);
+  assert.equal(esCodigoInvitacion("x' or 1=1"), false);
+  assert.equal(await verInvitacion('corto'), null);
+  assert.equal(rpcs.length, 0);
+  await assert.rejects(unirsePlantel('a'.repeat(32), 'A', null, ''), /2 a 80/);
+  assert.equal(rpcs.length, 0);
+  assert.equal(await unirsePlantel('a'.repeat(32), '  Diego   Rojas ', 'Delantero', '9'), 'Club Uno');
+  assert.deepEqual(JSON.parse(JSON.stringify(rpcs[0])), ['unirse_plantel', { p_codigo: 'a'.repeat(32), p_nombre: 'Diego Rojas', p_posicion: 'Delantero', p_numero: 9 }]);
+  await assert.rejects(unirsePlantel('f'.repeat(32), 'Ana Pérez', null, ''), /ya no sirve/);
+  assert.equal(await obtenerInvitacion(true), 'a'.repeat(32));
+  assert.deepEqual(JSON.parse(JSON.stringify(rpcs.at(-1))), ['invitacion_plantel', { p_nuevo: true }]);
+});
+
+test('migraciones 012 y 013: enlace de invitación sin escritura directa y liga pública sin datos privados', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/012_invitaciones.sql', import.meta.url), 'utf8');
+  assert.match(sql, /enable row level security/);
+  assert.match(sql, /revoke insert, update, delete on public\.invitaciones_plantel from anon, authenticated/);
+  assert.match(sql, /rol = 'club' and not suspendido/);
+  assert.match(sql, /revoke all on function public\.invitacion_plantel\(boolean\) from public, anon/);
+  assert.match(sql, /interval '1 hour'\) >= 25/);
+  assert.doesNotMatch(sql.replace(/--.*$/gm, ''), /\brut\b|telefono|email|nacimiento/i);
+  const pub = readFileSync(new URL('../supabase/migrations/013_liga_publica.sql', import.meta.url), 'utf8');
+  assert.doesNotMatch(pub, /grant (select|insert|update|delete)/i);
+});

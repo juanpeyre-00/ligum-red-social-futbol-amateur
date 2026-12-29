@@ -14,6 +14,7 @@ import { equiposInscritos, mockLigas } from '../../lib/mockData';
 import { CampeonatoPublico, ESTADO_LABEL, LigaPublica, loadCampeonatosPublicos, loadLiga, loadPostulaciones, Postulacion } from '../../lib/ligas';
 import { isUuid, timeAgo } from '../../lib/social';
 import { supabase } from '../../lib/supabase';
+import { compartirPorWhatsApp, enlacePublico } from '../../lib/compartir';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useSocialStore } from '../../store/useSocialStore';
 const Money = ({ value, label }: { value: string; label: string }) => <Card style={styles.metric}><Text style={styles.metricValue}>{value}</Text><Text style={styles.metricLabel}>{label}</Text></Card>;
@@ -23,7 +24,8 @@ const baseStyles = StyleSheet.create({ safe: { flex: 1, backgroundColor: colors.
 export default function LigaScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { isAuthenticated, perfil } = useAuthStore();
-  const demo = !isAuthenticated || perfil?.respuestas.demo === 'true' || !isUuid(id);
+  // Un visitor sin cuenta que abre el enlace de una liga real ve la liga real (datos públicos) y puede crear su cuenta.
+  const demo = (isAuthenticated && perfil?.respuestas.demo === 'true') || !isUuid(id);
   return demo ? <DemoLiga /> : <RealLiga id={id} />;
 }
 
@@ -53,13 +55,13 @@ function RealLiga({ id }: { id: string }) {
         const [c, p, mias] = await Promise.all([
           loadCampeonatosPublicos(id).catch(() => []),
           supabase.from('publicaciones').select('id,cuerpo,created_at').eq('autor_id', id).order('created_at', { ascending: false }).limit(10),
-          rol === 'club' ? loadPostulaciones('equipo').catch(() => []) : Promise.resolve([] as Postulacion[]),
+          auth.user && rol === 'club' ? loadPostulaciones('equipo').catch(() => []) : Promise.resolve([] as Postulacion[]),
         ]);
         if (!alive) return;
         setLiga(l); setCamps(c); setPosts((p.data ?? []) as LigaPost[]);
         setMine(mias.find((x) => x.liga.id === id && (x.estado === 'pendiente' || x.estado === 'aceptada')) ?? null);
         setState('ready');
-        if (!following.length) loadFeed();
+        if (auth.user && !following.length) loadFeed();
       } catch { if (alive) setState('error'); }
     })();
     return () => { alive = false; };
@@ -71,6 +73,8 @@ function RealLiga({ id }: { id: string }) {
 
   const followed = following.includes(liga.id);
   const isMe = me === liga.id;
+  const visitor = !me;
+  const invitar = () => compartirPorWhatsApp(`Inscribe a tu equipo en ${liga.nombre} desde Ligum: ${enlacePublico(`/liga/${liga.id}`)}`);
   return <SafeAreaView style={styles.safe}>
     <View style={styles.header}>{back}<Avatar label={liga.nombre} size={44} uri={liga.avatarUrl} /><View style={styles.grow}><Text numberOfLines={1} style={styles.name}>{liga.nombre}</Text><Text style={styles.subtitle}>{[liga.comuna, liga.handle].filter(Boolean).join(' · ')}</Text></View></View>
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -78,11 +82,12 @@ function RealLiga({ id }: { id: string }) {
         {liga.verificado ? <View style={styles.available}><Ionicons name="shield-checkmark" color={colors.verde} size={20} /><Text style={styles.availableText}>Organizador verificado por Ligum</Text></View>
           : <View style={styles.notice}><Ionicons name="information-circle-outline" color="#9A6500" size={20} /><Text style={styles.noticeText}>Este organizador aún no está verificado. Nunca pagues por adelantado sin conocer la liga en persona.</Text></View>}
         {liga.bio ? <Text style={styles.bio}>{liga.bio}</Text> : null}
-        {!isMe ? <View style={styles.actions}>
+        {visitor ? <View style={styles.visitorBox}><Text style={styles.visitorTitle}>¿Quieres jugar en {liga.nombre}?</Text><Text style={styles.detailText}>Crea gratis la cuenta de tu equipo y postula en un minuto. Solo el capitán necesita cuenta: después invitas a tus jugadores con un enlace.</Text><Button label="Crear cuenta y postular" size="md" onPress={() => router.push({ pathname: '/auth/registro', params: { liga: liga.id } })} /><Pressable accessibilityRole="button" onPress={() => router.push('/auth/login')}><Text style={styles.visitorLink}>Ya tengo cuenta · Iniciar sesión</Text></Pressable></View>
+        : !isMe ? <View style={styles.actions}>
           <View style={styles.actionGrow}><Button label={followed ? 'Siguiendo' : 'Seguir liga'} variant={followed ? 'outline' : 'primary'} size="md" onPress={() => toggleFollow(liga.id)} /></View>
           {rol === 'club' ? <View style={styles.actionGrow}>{mine ? <View style={styles.statusBox}><Text style={styles.statusLabel}>Tu postulación</Text><Text style={styles.statusValue}>{ESTADO_LABEL[mine.estado]}</Text></View>
             : <Button label="Postular con mi equipo" size="md" onPress={() => router.push(`/reserva/${liga.id}`)} />}</View> : null}
-        </View> : <Text style={styles.detailText}>Así ven tu liga los equipos.</Text>}
+        </View> : <View style={styles.inviteBox}><Text style={styles.detailText}>Así ven tu liga los equipos. Comparte este enlace para que se inscriban.</Text><Button label="Invitar equipos por WhatsApp" size="md" onPress={invitar} /></View>}
 
         <SectionHeader title="Campeonatos" />
         {camps.length ? camps.map((c) => <Card key={c.id} style={styles.camp}><View style={styles.campIcon}><Ionicons name="trophy-outline" color={colors.verde} size={20} /></View><View style={styles.grow}><Text style={styles.campName}>{c.nombre}</Text><Text style={styles.detailText}>{[c.modalidad, c.formato, c.dias.join(', ')].filter(Boolean).join(' · ')}</Text><Text style={styles.campMeta}>{c.equipos === 1 ? '1 equipo inscrito' : `${c.equipos} equipos inscritos`}</Text></View></Card>)
@@ -92,7 +97,7 @@ function RealLiga({ id }: { id: string }) {
         {posts.length ? posts.map((p) => <Card key={p.id} style={styles.postCard}><Text style={styles.postBody}>{p.cuerpo}</Text><Text style={styles.campMeta}>{timeAgo(p.created_at)}</Text></Card>)
           : <Text style={styles.detailText}>Sin publicaciones todavía.</Text>}
 
-        {!isMe ? <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/seguridad/reportar', params: { target: `Perfil de ${liga.nombre} (${liga.id})`, profileId: liga.id } })} style={styles.report}><Ionicons name="flag-outline" color={colors.txt2} size={16} /><Text style={styles.reportText}>Reportar esta liga</Text></Pressable> : null}
+        {!isMe && !visitor ? <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/seguridad/reportar', params: { target: `Perfil de ${liga.nombre} (${liga.id})`, profileId: liga.id } })} style={styles.report}><Ionicons name="flag-outline" color={colors.txt2} size={16} /><Text style={styles.reportText}>Reportar esta liga</Text></Pressable> : null}
       </View>
     </ScrollView>
   </SafeAreaView>;
@@ -116,6 +121,10 @@ const realStyles = StyleSheet.create({
   postCard: { gap: 4 },
   postBody: { color: colors.txt, fontFamily: fonts.body, fontSize: 14, lineHeight: 20 },
   report: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 10 },
+  visitorBox: { gap: 10, borderWidth: 1, borderColor: colors.verde, backgroundColor: colors.vdim, padding: 16 },
+  visitorTitle: { color: colors.txt, fontFamily: fonts.bodyBold, fontSize: 16 },
+  visitorLink: { color: colors.verde, fontFamily: fonts.bodyBold, fontSize: 12, textAlign: 'center', paddingVertical: 4 },
+  inviteBox: { gap: 10 },
   reportText: { color: colors.txt2, fontFamily: fonts.bodySemiBold, fontSize: 12 },
 });
 const styles = { ...baseStyles, ...realStyles };

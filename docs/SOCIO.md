@@ -28,10 +28,16 @@ Primer cliente en conversación: **Acción Total** (Liga Superior, Copa Acción 
 - verificación de identidad con Didit (3 secretos en Supabase);
 - pagos con Mercado Pago (secreto en Supabase).
 
+**Cómo funcionan las cuentas (cambio del 29 dic 2026, a partir de tu comentario):**
+
+- **Una sola cuenta por equipo:** la del capitán o delegado. Los jugadores **no necesitan cuenta**.
+- El capitán toca **"Compartir por WhatsApp"** en *Mi equipo* y manda el enlace `/unirse/<código>` al grupo. Cada jugador lo abre, escribe nombre, posición y número, y aparece en el plantel. El capitán puede quitar a cualquiera y **cambiar el enlace** (el anterior deja de servir). También puede agregarlos a mano.
+- La liga toca **"Invitar equipos"** en su panel y comparte `/liga/<id>`. Quien lo abre sin cuenta ve la liga real y un botón **"Crear cuenta y postular"**, que crea la cuenta de equipo y lo lleva directo a postular a esa liga.
+- Código: `supabase/migrations/012_invitaciones.sql` y `013_liga_publica.sql`, `lib/plantel.ts`, `lib/compartir.ts`, `app/unirse/[codigo].tsx`, `components/equipo/InvitarJugadores.tsx`.
+
 **Pendiente o bloqueado:**
 
 - El sitio público `ligum.netlify.app` todavía muestra una versión antigua. Falta un token válido de Netlify para publicar la nueva; el build ya está listo.
-- **Invitar equipos por enlace:** un visitante sin cuenta que abre el enlace de una liga (`/liga/<id>`) ve hoy la liga de ejemplo y no la real. Hay que mostrar la liga real con un botón para crear la cuenta, y agregar en el panel de la liga un botón "Invitar equipos" que comparta el enlace por WhatsApp. **Es lo más urgente para el piloto.**
 - App nativa: todavía no hay build de Android ni de iOS (existe `eas.json`). iOS requiere Apple Developer (US$99 al año), así que por ahora el plan es web + Android.
 - El plan gratis de Supabase pausa el proyecto tras 7 días sin uso.
 - Los textos legales son borradores sin revisión de un abogado.
@@ -111,7 +117,7 @@ Si algo no abre, escríbele a Juan: el aviso le llega y lo revisa con Claude ese
 ## 9. En qué puedes ayudar primero (en orden)
 
 1. **Publicar la versión nueva** en Netlify y dejar el deploy automático desde GitHub, para que cada push a `main` publique solo.
-2. **Invitación por enlace** (punto 2): la liga comparte un enlace por WhatsApp y sus equipos se registran desde ahí.
+2. **Rediseño:** proponer y aplicar el diseño que tienes en mente (pantallas en `app/`, colores y tipografías en `constants/theme.ts`). Mejor en una rama con PR y capturas antes y después.
 3. **Probar todo como usuario real** en web y Android, sobre todo registrarse, crear una liga, invitar equipos y postular. Cada falla se anota como un issue en GitHub.
 4. **Build de Android** con EAS (gratis), para instalarla como APK y luego subirla a Google Play (pago único de US$25).
 5. **Evitar la pausa de Supabase** y revisar los avisos de seguridad y rendimiento de su panel.

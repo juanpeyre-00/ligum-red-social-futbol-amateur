@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Link, useRouter } from 'expo-router';
+import { Link, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,6 +10,7 @@ import { supabase } from '../../lib/supabase';
 import { accountError, saveAccount } from '../../lib/account';
 import { mapsSearchUrl, normalizeLocation } from '../../lib/maps';
 import { getPendingSocialRole } from '../../lib/socialAuth';
+import { isUuid } from '../../lib/social';
 
 const days = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const locations = ['Las Condes, Santiago, Región Metropolitana', 'Ñuñoa, Santiago, Región Metropolitana', 'Macul, Santiago, Región Metropolitana', 'La Florida, Santiago, Región Metropolitana', 'Peñalolén, Santiago, Región Metropolitana', 'Providencia, Santiago, Región Metropolitana'];
@@ -18,11 +19,14 @@ type Values = Record<string, string>;
 
 export default function RegisterScreen() {
   const router = useRouter();
+  // Llega desde el enlace de una liga: la cuenta es de equipo y al terminar va directo a postular.
+  const { liga } = useLocalSearchParams<{ liga?: string }>();
+  const ligaDestino = typeof liga === 'string' && isUuid(liga) ? liga : null;
   const { width } = useWindowDimensions();
   const desktop = Platform.OS === 'web' && width >= 900;
   const complete = useAuthStore((state) => state.completarRegistro);
   const logout = useAuthStore((state) => state.logout);
-  const [role, setRole] = useState<RolCuenta | null>(null);
+  const [role, setRole] = useState<RolCuenta | null>(ligaDestino ? 'club' : null);
   const [step, setStep] = useState(0);
   const [values, setValues] = useState<Values>({});
   const [categoriesSelected, setCategoriesSelected] = useState<string[]>([]);
@@ -109,7 +113,7 @@ export default function RegisterScreen() {
       }
       const saved = await saveAccount({ nombre: name, email: values['Correo electrónico'], rol: role, respuestas: { ...publicValues, categoria: role === 'club' ? categoriesSelected : [], dias: daysSelected, objetivos: objectives, funciones: role === 'club' ? [...TEAM_TOOLS] : [], estado_verificacion: 'Pendiente', nivel_acreditacion: '0', identidad_declarada: 'true', normas_aceptadas: 'true', mayor_de_edad: 'true', aceptacion_fecha: new Date().toISOString(), cuestionario_version: '1' } });
       complete(saved);
-      router.replace('/');
+      router.replace(ligaDestino && role === 'club' ? `/reserva/${ligaDestino}` : '/');
     } catch (error) { setError(accountError(error)); }
     finally { setSaving(false); }
   }
@@ -150,7 +154,7 @@ export default function RegisterScreen() {
 function Header({ eyebrow, title, copy }: { eyebrow: string; title: string; copy: string }) { return <View style={styles.formHeader}><Text style={styles.eyebrow}>{eyebrow}</Text><Text style={styles.title}>{title}</Text><Text style={styles.subtitle}>{copy}</Text></View>; }
 
 function RoleStep({ role, onSelect }: { role: RolCuenta | null; onSelect: (role: RolCuenta) => void }) {
-  return <><Header eyebrow="PASO INICIAL" title="¿Qué cuenta quieres crear?" copy="Equipo y liga son experiencias independientes. Elige la que te representa." /><View style={styles.roleCards}><RoleCard active={role === 'club'} icon="shirt-outline" title="Cuenta de equipo" tag="EQUIPO" copy="Para capitanes, delegados y administradores de un equipo." onPress={() => onSelect('club')} /><RoleCard active={role === 'liga'} icon="trophy-outline" title="Cuenta de liga" tag="ORGANIZADOR" copy="Para dueños y personas que administran una o varias competencias." onPress={() => onSelect('liga')} /></View><View style={styles.notice}><Ionicons name="information-circle-outline" color={colors.verde} size={18} /><Text style={styles.noticeText}>Los jugadores se agregan al plantel; no crean un perfil social independiente.</Text></View></>;
+  return <><Header eyebrow="PASO INICIAL" title="¿Qué cuenta quieres crear?" copy="Equipo y liga son experiencias independientes. Elige la que te representa." /><View style={styles.roleCards}><RoleCard active={role === 'club'} icon="shirt-outline" title="Cuenta de equipo" tag="EQUIPO" copy="Para capitanes, delegados y administradores de un equipo." onPress={() => onSelect('club')} /><RoleCard active={role === 'liga'} icon="trophy-outline" title="Cuenta de liga" tag="ORGANIZADOR" copy="Para dueños y personas que administran una o varias competencias." onPress={() => onSelect('liga')} /></View><View style={styles.notice}><Ionicons name="information-circle-outline" color={colors.verde} size={18} /><Text style={styles.noticeText}>Una sola cuenta por equipo: la del capitán o delegado. Tus jugadores no necesitan cuenta; los invitas con un enlace y se suman al plantel.</Text></View></>;
 }
 
 function RoleCard({ active, icon, title, tag, copy, onPress }: { active: boolean; icon: keyof typeof Ionicons.glyphMap; title: string; tag: string; copy: string; onPress: () => void }) { return <Pressable accessibilityRole="button" onPress={onPress} style={[styles.roleCard, active && styles.roleCardActive]}><View style={[styles.roleIcon, active && styles.roleIconActive]}><Ionicons name={icon} color={active ? '#FFFFFF' : colors.verde} size={24} /></View><View style={styles.roleCopy}><Text style={styles.roleTag}>{tag}</Text><Text style={styles.roleTitle}>{title}</Text><Text style={styles.roleDescription}>{copy}</Text></View>{active ? <Ionicons name="checkmark-circle" color={colors.verde} size={22} /> : null}</Pressable>; }

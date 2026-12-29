@@ -4,7 +4,7 @@ Leer primero AGENTS.md (Expo SDK 57: revisar https://docs.expo.dev/versions/v57.
 
 ## Estado real
 - App Expo Router + react-native-web + zustand. Sitio en https://ligum.netlify.app (se publica arrastrando `dist/` a Netlify; build: `npx expo export --platform web --clear`, luego agregar `dist/_redirects` con `/*  /index.html  200`).
-- Backend: Supabase proyecto `qdchcrcpshmmkmohfgxt` (migraciones en `supabase/migrations/001..011`, todas aplicadas). RLS en todas las tablas. Tests: `node --test scripts/security.test.mjs` (36/36).
+- Backend: Supabase proyecto `qdchcrcpshmmkmohfgxt` (migraciones en `supabase/migrations/001..011`, todas aplicadas). RLS en todas las tablas. Tests: `node --test scripts/security.test.mjs` (38/38).
 - Hecho: registro/login, feed real (comentarios, likes, seguir), reportes, eliminar/pausar cuenta, fotos de perfil y portada (buckets `avatars` y `portadas`), anuncios "Auspiciado" solo para plan gratis (`components/AdCard.tsx`, tabla `anuncios`), lectura de normas/privacidad/términos (`app/legal/[doc].tsx`, generado desde `docs/legal/*.md` en `lib/legalDocs.ts`), clic y animación en pestañas.
 - Pagos: `app/planes.tsx` muestra botón "Pagar con Mercado Pago" si existen `EXPO_PUBLIC_MP_LINK_ORGANIZADOR` / `EXPO_PUBLIC_MP_LINK_PREMIUM` (links públicos de Mercado Pago). El plan se activa a mano (UPDATE de `perfiles.plan`, el trigger solo lo permite con service role / SQL).
 
@@ -167,6 +167,14 @@ Leer primero AGENTS.md (Expo SDK 57: revisar https://docs.expo.dev/versions/v57.
   - Supabase › Authentication › URL Configuration: Site URL `https://ligum.netlify.app` y Redirect URLs `https://ligum.netlify.app/auth/callback`, `ligum://auth/callback` y `http://localhost:8081/auth/callback`.
   - Prueba: abrir la pantalla de ingreso; aparecen los botones activados. Crear una cuenta con cada uno y completar el registro.
 - Aviso: el plan gratis de Supabase pausó el proyecto el 27–28 dic por 7 días sin uso; Claude lo reactivó. Con usuarios reales no vuelve a pasar, pero conviene revisar.
+
+### 9. Una cuenta por equipo e invitaciones por enlace (29 dic 2026) — HECHO
+
+A partir del comentario de Martín: solo el capitán o delegado tiene cuenta. Los jugadores se suman al plantel con un enlace, sin cuenta.
+- Migración 012 (aplicada): tabla `invitaciones_plantel` (RLS, sin escritura desde la app), `invitacion_plantel(p_nuevo)` solo para cuentas de equipo, `ver_invitacion_plantel` y `unirse_plantel` para visitantes. Máximo 25 altas por hora por equipo y 60 integrantes (trigger de 010). Solo nombre, posición y número.
+- Migración 013 (aplicada): un visitante sin cuenta ve la liga real en `/liga/<id>` (perfil y campeonatos públicos) con el botón "Crear cuenta y postular" (`/auth/registro?liga=<id>`, al terminar va a `/reserva/<id>`).
+- Botones "Compartir por WhatsApp" (Mi equipo) e "Invitar equipos" (panel de la liga).
+- Probado de punta a punta contra Supabase y en el navegador; pruebas 38/38.
 
 ### Cierre
 - Las cuentas de prueba `ligum.qa.*@example.com` y todos sus datos se borraron de Supabase. No quedó nada de prueba.
