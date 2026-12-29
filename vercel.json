@@ -1,0 +1,6 @@
+{
+  "buildCommand": "npx expo export --platform web",
+  "outputDirectory": "dist",
+  "installCommand": "npm ci",
+  "rewrites": [{ "source": "/((?!_expo/|assets/|fonts/|favicon\\.ico).*)", "destination": "/index.html" }]
+}
