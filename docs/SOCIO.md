@@ -84,7 +84,7 @@ Antes de cada commit corre las tres revisiones del proyecto (GitHub Actions tamb
 ## 6. Cómo trabajamos y por qué nada se pierde
 
 - **Ramas y pull requests:** nadie trabaja directo en `main`. Cada cambio va en una rama con un pull request; las revisiones automáticas corren solas, y Juan (con Claude) revisa y une.
-- **Respaldo:** todo queda en la historia de Git, y Claude crea cada semana una etiqueta `respaldo-AAAA-MM-DD` en `main`. Si algo se rompe, se vuelve a una etiqueta en un minuto.
+- **Respaldo:** todo queda en la historia de Git, y Claude crea cada semana una rama `respaldo/AAAA-MM-DD` con una copia de `main`. Si algo se rompe, se vuelve a esa copia en un minuto.
 - **Seguimiento diario:** Claude revisa el repositorio todos los días. Le avisa a Juan de cada commit y pull request nuevo, y de cualquier cosa rara (un `push --force`, archivos borrados o un secreto subido por error).
 
 ## 7. Reglas del proyecto
