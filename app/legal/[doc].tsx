@@ -63,7 +63,7 @@ const styles = StyleSheet.create({
   sheet: { width: '100%', maxWidth: 760, gap: 10 },
   notice: { flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: '#FFF4D6', padding: 12 },
   noticeText: { flex: 1, color: '#6B4700', fontFamily: fonts.body, fontSize: 13, lineHeight: 18 },
-  h1: { color: colors.txt, fontFamily: fonts.title, fontSize: 26, lineHeight: 32, marginTop: 6 },
+  h1: { color: colors.txt, fontFamily: fonts.title, fontSize: 26, lineHeight: 35, marginTop: 6 },
   h2: { color: colors.txt, fontFamily: fonts.bodyBold, fontSize: 17, marginTop: 14 },
   p: { color: colors.txt2, fontFamily: fonts.body, fontSize: 14.5, lineHeight: 22 },
   li: { flexDirection: 'row', gap: 8, paddingLeft: 4 },

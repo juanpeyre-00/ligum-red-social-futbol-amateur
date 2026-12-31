@@ -30,7 +30,7 @@ export function AdCard({ slot }: { slot: number }) {
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderColor: colors.linea, borderStyle: 'dashed', backgroundColor: colors.bg2, padding: 14, gap: 4 },
   tag: { alignSelf: 'flex-start', backgroundColor: colors.vdim, paddingHorizontal: 8, paddingVertical: 3 },
-  tagText: { color: colors.verde, fontFamily: fonts.bodyBold, fontSize: 9, letterSpacing: 1 },
+  tagText: { color: colors.verde, fontFamily: fonts.bodyBold, fontSize: 11, letterSpacing: 1 },
   advertiser: { color: colors.txt3, fontFamily: fonts.bodyMedium, fontSize: 12 },
   title: { color: colors.txt, fontFamily: fonts.bodyBold, fontSize: 16 },
   copy: { color: colors.txt2, fontFamily: fonts.body, fontSize: 13, lineHeight: 19 },

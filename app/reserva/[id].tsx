@@ -84,7 +84,7 @@ const baseStyles = StyleSheet.create({
   shield: { width: 43, height: 43, borderRadius: 0, backgroundColor: '#FFE5A5', alignItems: 'center', justifyContent: 'center' },
   shieldReady: { backgroundColor: colors.verde },
   grow: { flex: 1 },
-  requirementEyebrow: { color: colors.verde, fontFamily: fonts.bodyBold, fontSize: 8, letterSpacing: .8 },
+  requirementEyebrow: { color: colors.verde, fontFamily: fonts.bodyBold, fontSize: 10, letterSpacing: .8 },
   requirementTitle: { color: colors.txt, fontFamily: fonts.bodyBold, fontSize: 13, marginTop: 2 },
   progressLabels: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 16 },
   progressLabel: { color: colors.txt2, fontFamily: fonts.bodyMedium, fontSize: 10 },
